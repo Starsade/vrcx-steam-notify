@@ -1,6 +1,7 @@
 {
     "version":  "1.3.0",
     "customJs":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@main/custom.js",
-    "overlay":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@main/VRCXFriendOverlay.exe",
+    "overlay":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@main/VRCXFriendOverlay.dat",
+    "overlayMirror":  "https://raw.githubusercontent.com/Starsade/vrcx-steam-notify/main/VRCXFriendOverlay.dat",
     "notes":  "好友上线提醒 v1.3.0"
 }
