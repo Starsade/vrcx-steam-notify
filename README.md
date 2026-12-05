@@ -35,7 +35,7 @@
 | --- | --- |
 | `latest.json` | 更新清单：最新版本号和两个下载地址 |
 | `custom.js` | 插件本体（VRCX 启动时注入） |
-| `VRCXFriendOverlay.exe` | 置顶浮层程序（WPF），兼更新器 |
+| `VRCXFriendOverlay.dat` | 置顶浮层程序（WPF），兼更新器；是 exe 改了后缀，因为 jsDelivr 拒绝 `.exe` |
 
 浮层每 6 小时拉一次 `latest.json`，版本比本地新就下载覆盖，然后弹一条「插件已更新」。
 更新只换文件，**不会擅自重启 VRCX**（怕打断正在游戏里的人），下次启动生效。
