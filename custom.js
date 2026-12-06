@@ -1,7 +1,8 @@
 /* ============================================================
  * FriendOnlineNotify — VRCX 好友进入游戏提醒
  * ------------------------------------------------------------
- * 仿 Steam 风格：仅当好友「真正进入 VRChat」时提醒（仅在网页上线不算）。
+ * 仿 Steam 风格：仅当好友「真正进入 VRChat」时提醒（仅在网页上线不算）；
+ * 可选的下线提示：在线 → 离线 / 网页时也弹一条（设置面板里单独开关）。
  * 触发条件收紧为：上一状态是「离线」或「网页/客户端在线」，现在变成「游戏中」；
  * 已经在游戏里的好友换世界不会提醒。
  * 提醒优先交给独立的置顶浮层 VRCXFriendOverlay.exe（覆盖在屏幕最前面，
@@ -24,13 +25,17 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
   var STYLE_ID = 'fon-style';
   var TICK_MS = 1000;
   var OVERLAY_URL = 'http://127.0.0.1:45872';
+  // VRCX 自己会把「在线 → 离线/网页」压 170 秒再确认（pendingOfflineDelay=17e4）。
+  // 我们不等它，看到 pendingOffline 就认为已经离开游戏，但先等这么久再弹，
+  // 避免好友只是掉线重连时误报。
+  var OFFLINE_SETTLE_MS = 8000;
 
   var DEFAULTS = {
     enabled: true,
@@ -40,6 +45,7 @@
     overlay: true,        // 屏幕置顶浮层（Steam 式）
     sound: true,
     volume: 55,           // 0-100
+    offline: false,       // 下线提示：在线 → 离线 / 网页
     showWorld: true,
     duration: 6500,
     cooldownSec: 180
@@ -48,7 +54,8 @@
   var S = {
     cfg: null,
     cfgLoaded: false,
-    prev: new Map(),        // userId -> { inWorld, state, loc }
+    prev: new Map(),        // userId -> { inWorld, state, eff, loc }
+    pend: new Map(),        // userId -> { at, kind, loc } 待确认的下线
     lastNotified: new Map(),// userId -> ms
     queue: [],
     onScreen: [],
@@ -135,6 +142,7 @@
         c.volume = Math.min(100, Math.max(0, Math.round(raw.volume)));
       }
       if (typeof raw.showWorld === 'boolean') c.showWorld = raw.showWorld;
+      if (typeof raw.offline === 'boolean') c.offline = raw.offline;
       if (typeof raw.duration === 'number' && isFinite(raw.duration)) {
         c.duration = Math.min(15000, Math.max(2500, raw.duration));
       }
@@ -286,6 +294,20 @@
     return true;
   }
 
+  // VRCX 在「在线 → 离线/网页」时不会立刻改 state，而是把它塞进 pendingOfflineMap，
+  // 并给 entry.pendingOffline 打标，170 秒后才真正落地。这里读 pending 的目标状态，
+  // 让下线提示能马上出现。
+  function pendingTarget(store, id) {
+    try {
+      var m = store && store.pendingOfflineMap;
+      if (!m || typeof m.get !== 'function') return '';
+      var v = m.get(id);
+      if (!v) return '';
+      var s = String(v.newState || '');
+      return (s === 'offline' || s === 'active') ? s : '';
+    } catch (e) { return ''; }
+  }
+
   function cooldownLeft(userId) {
     var last = S.lastNotified.get(userId) || 0;
     var ms = (S.cfg ? S.cfg.cooldownSec : 0) * 1000;
@@ -305,28 +327,63 @@
     if (!friends || typeof friends.forEach !== 'function') return;
 
     var seen = 0;
+    var now = Date.now();
     friends.forEach(function (entry, key) {
       if (!entry) return;
       seen++;
       var id = entry.id || key;
       if (!id) return;
       var cur = computePresence(entry);
+      var pend = pendingTarget(store, id);
+      // eff = 实际生效的状态：有 pendingOffline 就先用它的目标状态
+      var eff = pend || cur.state;
       var prev = S.prev.get(id);
-      S.prev.set(id, { inWorld: cur.inWorld, state: cur.state, loc: cur.loc });
+      S.prev.set(id, { inWorld: cur.inWorld, state: cur.state, eff: eff, loc: cur.loc });
 
       // VRCX 的好友状态只有三档：
       //   'offline' 离线 / 'active' 活跃中（只在网页或客户端挂着）/ 'online' 在线（真进了游戏世界）
       // 上线 = 离线 或 活跃中 → 在线。在线 → 在线（换世界）不算上线，不提醒。
       if (!prev) return;                       // 第一次见到：只建立基线
-      if (cur.state !== 'online') return;      // 现在不是「在线」：网页/离线都不算
-      if (prev.state === 'online') return;     // 之前就在游戏里：换世界，不弹
-      if (prev.state !== 'offline' && prev.state !== 'active') return;
-      if (cooldownLeft(id) > 0) return;
 
-      S.lastNotified.set(id, Date.now());
-      if (!isWanted(id)) return;
-      fireNotify(entry, cur);
+      // 上线：上一次「真的」不在游戏里（prev.state）而且也没在 pending 下线（prev.eff）。
+      // 后者是为了避免「pending 下线被取消」时误报一次上线。
+      if (prev.state !== 'online' && prev.eff !== 'online' && eff === 'online') {
+        if (cooldownLeft(id) > 0) return;
+        S.lastNotified.set(id, now);
+        if (!isWanted(id)) return;
+        fireNotify(entry, cur);
+        return;
+      }
+
+      // 下线：在线 → 离线 / 活跃中（网页）。等 OFFLINE_SETTLE_MS 再确认，
+      // 好友只是掉线秒回来就不报。
+      if (prev.eff === 'online' && eff !== 'online') {
+        if (!S.cfg.offline) return;
+        if (cooldownLeft(id) > 0) return;
+        if (!isWanted(id)) return;
+        if (!S.pend.has(id)) S.pend.set(id, { at: now, kind: eff, loc: cur.loc });
+        return;
+      }
+
+      if (eff === 'online') S.pend.delete(id);  // 又回到游戏里：撤销待确认
     });
+
+    // 处理待确认的下线
+    if (S.pend.size) {
+      S.pend.forEach(function (item, id) {
+        if (now - item.at < OFFLINE_SETTLE_MS) return;
+        S.pend.delete(id);
+        var live = friends.get(id);
+        if (!live) return;
+        var st = computePresence(live);
+        var eff2 = pendingTarget(store, id) || st.state;
+        if (eff2 === 'online') return;           // 又回来了
+        if (cooldownLeft(id) > 0) return;
+        if (!isWanted(id)) return;
+        S.lastNotified.set(id, Date.now());
+        fireOffline(live, st, eff2);
+      });
+    }
 
     if (seen === 0 && S.prev.size > 0) {
       // 退登或数据未就绪：保留基线，避免重新登录后刷屏
@@ -485,7 +542,7 @@
   function overlayNotify(info) {
     var payload = {
       name: info.name,
-      world: info.world || '',
+      world: info.world || info.sub || '',
       app: 'VRChat',
       label: info.label || '正在游玩',
       duration: (S.cfg && S.cfg.duration) || 6500
@@ -493,6 +550,7 @@
     if (info.icon) payload.icon = info.icon;
     if (info.color) payload.color = info.color;
     if (info.avatar) payload.avatar = info.avatar;
+    if (info.kind) payload.kind = info.kind;
     return overlaySend('/notify', JSON.stringify(payload), 2500);
   }
 
@@ -518,6 +576,22 @@
       avatar: friendAvatar(entry),
       color: (entry && entry.ref && entry.ref.$userColour) || '',
       world: world
+    });
+  }
+
+  function fireOffline(entry, presence, kind) {
+    var name = friendDisplayName(entry);
+    var sub = kind === 'active' ? '退回网页在线' : '离开了 VRChat';
+    log('offline', name, kind, presence.loc || '');
+    if (S.cfg.sound) playChime();
+    deliver({
+      name: name,
+      avatar: friendAvatar(entry),
+      color: (entry && entry.ref && entry.ref.$userColour) || '',
+      label: '已下线',
+      sub: sub,
+      world: '',
+      kind: 'offline'
     });
   }
 
@@ -550,6 +624,7 @@
 
     var card = el('div', 'fon-toast');
     card.style.setProperty('--fon-dur', duration + 'ms');
+    if (info.kind === 'offline') card.classList.add('is-offline');
 
     var avWrap = el('div', 'fon-av-wrap');
     if (info.icon === 'bell') {
@@ -684,7 +759,7 @@
     var head = el('div', 'fon-head');
     var titleWrap = el('div', 'fon-head-txt');
     titleWrap.appendChild(el('div', 'fon-title', '好友上线提醒'));
-    titleWrap.appendChild(el('div', 'fon-sub', '仅当好友真正进入 VRChat 世界时提醒，仅在网页上线不算'));
+    titleWrap.appendChild(el('div', 'fon-sub', '好友真正进入 VRChat 世界时提醒（仅在网页上线不算）；打开「下线提示」后离开游戏也会提醒'));
     var closeBtn = el('button', 'fon-close', '\u00d7');
     closeBtn.type = 'button';
     closeBtn.addEventListener('click', closeSettings);
@@ -697,7 +772,7 @@
     var master = el('div', 'fon-row fon-row-master');
     var masterTxt = el('div', 'fon-row-txt');
     masterTxt.appendChild(el('div', 'fon-row-title', '启用提醒'));
-    masterTxt.appendChild(el('div', 'fon-row-desc', '关闭后不再弹出任何好友上线提示'));
+    masterTxt.appendChild(el('div', 'fon-row-desc', '关闭后不再弹出任何好友上线/下线提示'));
     master.appendChild(masterTxt);
     var masterSwitch = makeSwitch('fon-master', function (val) {
       S.cfg.enabled = val;
@@ -707,7 +782,7 @@
     master.appendChild(masterSwitch.root);
     body.appendChild(master);
 
-    /* 三个选项 */
+    /* 四个选项 */
     var opts = el('div', 'fon-opts');
     opts.appendChild(makeOptRow('屏幕浮层', '浮在所有窗口最前面', 'overlay', function (val) {
       if (val) checkOverlay();
@@ -715,6 +790,7 @@
     opts.appendChild(makeOptRow('提示音', 'Steam 风格双音提示', 'sound', function () {
       paintVolume();
     }));
+    opts.appendChild(makeOptRow('下线提示', '离开游戏或退回网页时也提醒', 'offline'));
     opts.appendChild(makeOptRow('显示世界名', '在提示中显示好友所在世界', 'showWorld'));
     body.appendChild(opts);
 
@@ -854,13 +930,17 @@
 
     var foot = el('div', 'fon-foot');
     foot.appendChild(el('div', 'fon-foot-note', '设置会自动保存'));
-    var testBtn = el('button', 'fon-btn', '测试提醒');
+    var testBtn = el('button', 'fon-btn', '测试上线');
     testBtn.type = 'button';
-    testBtn.addEventListener('click', testNotify);
+    testBtn.addEventListener('click', function () { testNotify('online'); });
+    var testOffBtn = el('button', 'fon-btn', '测试下线');
+    testOffBtn.type = 'button';
+    testOffBtn.addEventListener('click', function () { testNotify('offline'); });
     var doneBtn = el('button', 'fon-btn fon-btn-primary', '完成');
     doneBtn.type = 'button';
     doneBtn.addEventListener('click', closeSettings);
     foot.appendChild(testBtn);
+    foot.appendChild(testOffBtn);
     foot.appendChild(doneBtn);
 
     panel.appendChild(head);
@@ -1146,7 +1226,7 @@
     }
   }
 
-  function testNotify() {
+  function testNotify(kind) {
     var cu = getCurrentUser();
     var items = friendsArray(getFriendStore());
     var name = (cu && (cu.displayName || cu.username)) || '测试好友';
@@ -1160,6 +1240,17 @@
       if (w) world = w;
     }
     if (S.cfg.sound) playChime();
+    if (kind === 'offline') {
+      deliver({
+        name: name + '（测试）',
+        avatar: avatar,
+        label: '已下线',
+        sub: '离开了 VRChat',
+        world: '',
+        kind: 'offline'
+      });
+      return;
+    }
     deliver({ name: name + '（测试）', avatar: avatar, world: S.cfg.showWorld ? world : '' });
   }
 
@@ -1184,6 +1275,9 @@
       '.fon-toast.is-in{transform:translateX(0);opacity:1;}',
       '.fon-toast.is-out{transform:translateX(110%);opacity:0;}',
       '.fon-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#6fd06f,#2f8f45);}',
+      '.fon-toast.is-offline::before{background:linear-gradient(180deg,#8e99ab,#5a6472);}',
+      '.fon-toast.is-offline .fon-now{color:#98a4b6;}',
+      '.fon-toast.is-offline .fon-bar{background:linear-gradient(90deg,#8e99ab,#5a6472);}',
       '.fon-toast .fon-av-wrap{flex:0 0 auto;width:48px;height:48px;border-radius:6px;overflow:hidden;background:#2b3340;}',
       '.fon-toast .fon-av{width:48px;height:48px;object-fit:cover;display:block;}',
       '.fon-toast .fon-av-fallback{display:flex;align-items:center;justify-content:center;font-size:20px;color:#9fb0c4;font-weight:600;}',
@@ -1220,7 +1314,7 @@
       '.fon-row-txt{min-width:0;}',
       '.fon-row-title{font-size:13.5px;font-weight:600;}',
       '.fon-row-desc{font-size:11.5px;color:#8b95a5;margin-top:3px;line-height:1.45;}',
-      '.fon-opts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08);}',
+      '.fon-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08);}',
       '.fon-opt{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#1d222b;}',
       '.fon-opt .fon-row-desc{max-width:132px;}',
       '.fon-opt .fon-row-title{white-space:nowrap;}',
