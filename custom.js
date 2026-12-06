@@ -18,6 +18,8 @@
  * 设置：保存在 localStorage（Chromium profile 内），升级 VRCX 不丢失；
  *       localStorage 不可用时退回 VRCXStorage。
  * 日志：所有输出前缀 [FriendOnlineNotify]，可在 VRCX 日志目录查看。
+ * 更新：浮层兼做更新器 —— 清单优先取 raw.githubusercontent（缓存几分钟），
+ *       每 3 分钟轮询一次；配置了推送频道时，发版瞬间所有客户端会被立刻唤醒。
  * ============================================================ */
 (function () {
   'use strict';
@@ -25,7 +27,7 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
