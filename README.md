@@ -20,9 +20,13 @@
 
 ## 安装
 
-1. 下载压缩包并解压（别在压缩包里直接双击）
+**下载**：到 [Releases](https://github.com/Starsade/vrcx-steam-notify/releases/latest) 下载最新的 `VRCX-Steam-Notify-v*.zip`。
+
+1. 解压（别在压缩包里直接双击）
 2. 确保 VRCX 安装过并至少启动过一次
 3. 双击 `install.bat`，等它跑完（会顺手重启 VRCX）
+
+已经装过旧版本的话不用重新装：浮层常驻，每 6 小时自己检查更新并覆盖文件，下次启动 VRCX 生效。
 
 装完 VRCX 右下角会多一个铃铛按钮，或按 `Alt + Shift + F` 打开设置面板。
 
