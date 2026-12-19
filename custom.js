@@ -10,6 +10,8 @@
  * 右下角铃铛（或 Alt+Shift+F）打开设置面板，可切换提醒范围、提示音音量、
  * 提醒显示时长（2.5–15 秒）：
  *   全部好友 / 仅勾选的好友 / 勾选的好友除外。
+ * 1.6.0：提醒卡片视觉与动效升级（HUD 切角、角括号、扫描光带、描边状态标签、
+ *       文字错峰入场），窗口内提示与置顶浮层两套实现保持一致；升级后不重启 VRCX。
  *
  * 安装：本文件放在 %APPDATA%\VRCX\custom.js，重启 VRCX 生效
  *       （VRCX 启动时会读取该文件并注入主界面）。
@@ -27,7 +29,7 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.5.6';
+  var VERSION = '1.6.0';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
@@ -643,11 +645,19 @@
     } else {
       avWrap.appendChild(el('div', 'fon-av fon-av-fallback', (info.name || '?').slice(0, 1).toUpperCase()));
     }
+    // 与浮层一致：用好友配色给字母头像块轻微染色
+    if (info.color && /^#[0-9a-fA-F]{6}$/.test(info.color)) {
+      var cr = parseInt(info.color.slice(1, 3), 16);
+      var cg = parseInt(info.color.slice(3, 5), 16);
+      var cb = parseInt(info.color.slice(5, 7), 16);
+      avWrap.style.background = 'rgb(' + Math.round(cr * 0.32 + 0x27 * 0.68) + ',' +
+        Math.round(cg * 0.32 + 0x2D * 0.68) + ',' + Math.round(cb * 0.32 + 0x35 * 0.68) + ')';
+    }
 
     var body = el('div', 'fon-txt');
     var l1 = el('div', 'fon-line1');
     l1.appendChild(el('span', 'fon-fname', info.name));
-    l1.appendChild(el('span', 'fon-now', info.label || '正在游玩'));
+    l1.appendChild(el('span', 'fon-now', info.label || '正在游玩')); // 描边状态标签
     var sub = info.sub != null ? info.sub : (info.world || 'VRChat');
     var l2 = el('div', 'fon-world', sub);
     l2.title = sub;
@@ -667,6 +677,13 @@
     card.appendChild(body);
     card.appendChild(close);
     card.appendChild(el('div', 'fon-bar'));
+
+    // HUD 细线：左上 / 右下角括号 + 两条切角斜线（与浮层同款构图）
+    var frame = el('div', 'fon-frame');
+    frame.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="336" height="84" viewBox="0 0 336 84" ' +
+      'preserveAspectRatio="none" fill="none"><path d="M7 24 V7 H24 M312 77 H329 V60 M324 1 L335 12 ' +
+      'M1 72 L12 83" stroke="currentColor" stroke-width="1.1" stroke-opacity=".85"/></svg>';
+    card.appendChild(frame);
 
     card.addEventListener('click', function () {
       dismiss(card);
@@ -1269,35 +1286,46 @@
       '#fon-launcher svg{width:20px;height:20px;}',
 
       '.fon-toasts{position:fixed;right:18px;bottom:96px;z-index:2147482100;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none;}',
-      '.fon-toast{--fon-dur:6500ms;pointer-events:auto;position:relative;display:flex;align-items:center;gap:12px;width:330px;padding:12px 12px 14px;',
-      'background:linear-gradient(180deg,#222834,#1a1f28);border:1px solid rgba(255,255,255,.09);border-radius:10px;',
-      'box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4) inset;overflow:hidden;cursor:pointer;',
-      'transform:translateX(120%);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.25,1),opacity .3s;',
+      '.fon-toast{--fon-dur:6500ms;--fon-a1:#6ad976;--fon-a2:#2e9a50;pointer-events:auto;position:relative;box-sizing:border-box;display:flex;align-items:center;',
+      'width:336px;height:84px;padding:12px 14px 13px 13px;background:linear-gradient(180deg,#1c2128,#14171c);border:1px solid rgba(255,255,255,.16);',
+      'clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));overflow:hidden;cursor:pointer;',
+      'transform:translateX(56px);opacity:0;transition:transform .46s cubic-bezier(.16,1,.3,1),opacity .15s linear;',
       'font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;}',
       '.fon-toast.is-in{transform:translateX(0);opacity:1;}',
-      '.fon-toast.is-out{transform:translateX(110%);opacity:0;}',
-      '.fon-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#6fd06f,#2f8f45);}',
-      '.fon-toast.is-offline::before{background:linear-gradient(180deg,#8e99ab,#5a6472);}',
-      '.fon-toast.is-offline .fon-now{color:#98a4b6;}',
-      '.fon-toast.is-offline .fon-bar{background:linear-gradient(90deg,#8e99ab,#5a6472);}',
-      '.fon-toast .fon-av-wrap{flex:0 0 auto;width:48px;height:48px;border-radius:6px;overflow:hidden;background:#2b3340;}',
-      '.fon-toast .fon-av{width:48px;height:48px;object-fit:cover;display:block;}',
-      '.fon-toast .fon-av-fallback{display:flex;align-items:center;justify-content:center;font-size:20px;color:#9fb0c4;font-weight:600;}',
+      '.fon-toast.is-out{transform:translateX(40px);opacity:0;transition:transform .18s cubic-bezier(.5,0,.9,.4),opacity .16s linear;}',
+      '.fon-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--fon-a1),var(--fon-a2));}',
+      '.fon-toast.is-offline{--fon-a1:#9aa6b8;--fon-a2:#5e6a7b;}',
+      '.fon-toast .fon-av-wrap{position:relative;z-index:1;flex:0 0 auto;width:46px;height:46px;margin-right:10px;border-radius:2px;overflow:hidden;',
+      'border:1px solid rgba(255,255,255,.22);background:#272d35;}',
+      '.fon-toast .fon-av{width:100%;height:100%;object-fit:cover;display:block;}',
+      '.fon-toast .fon-av-fallback{display:flex;align-items:center;justify-content:center;font-size:19px;color:#e0e8f0;font-weight:600;}',
       '.fon-toast .fon-av-wrap.is-icon{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#243244,#1b2433);}',
-      '.fon-toast .fon-av-wrap.is-icon svg{width:26px;height:26px;}',
-      '.fon-txt{min-width:0;flex:1 1 auto;padding-right:14px;}',
-      '.fon-line1{display:flex;align-items:baseline;gap:6px;min-width:0;}',
-      '.fon-fname{color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;}',
-      '.fon-now{color:#78c47c;font-size:11.5px;white-space:nowrap;}',
-      '.fon-world{color:#aab6c6;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-      '.fon-app{color:#6f7c8e;font-size:11px;margin-top:3px;letter-spacing:.02em;}',
-      '.fon-x{position:absolute;top:4px;right:6px;width:20px;height:20px;line-height:18px;text-align:center;border:0;border-radius:4px;',
-      'background:transparent;color:#66707e;font-size:15px;cursor:pointer;padding:0;}',
-      '.fon-x:hover{color:#fff;background:rgba(255,255,255,.1);}',
-      '.fon-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,#66c0f4,#4a90d9);',
+      '.fon-toast .fon-av-wrap.is-icon svg{width:24px;height:24px;}',
+      '.fon-txt{position:relative;z-index:1;min-width:0;flex:1 1 auto;padding-right:14px;}',
+      '.fon-line1{display:flex;align-items:center;min-width:0;}',
+      '.fon-fname{color:#f2f6fa;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}',
+      '.fon-now{color:#b6ecba;font-size:9.5px;line-height:1;border:1px solid rgba(106,217,118,.69);border-radius:2px;padding:2px 5px;margin-left:6px;white-space:nowrap;}',
+      '.fon-toast.is-offline .fon-now{color:#c3ccd9;border-color:rgba(154,166,184,.7);}',
+      '.fon-world{color:#b4c0ce;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.fon-app{color:#7c8a9b;font-size:10px;margin-top:2px;letter-spacing:.02em;}',
+      '.fon-line1,.fon-world,.fon-app{opacity:0;transform:translateX(14px);animation:fon-rise .42s cubic-bezier(.16,1,.3,1) both;}',
+      '.fon-world{animation-delay:.05s;}',
+      '.fon-app{animation-delay:.11s;}',
+      '.fon-x{position:absolute;z-index:2;top:6px;right:8px;width:20px;height:20px;line-height:18px;text-align:center;border:0;border-radius:3px;',
+      'background:transparent;color:#8493a2;font-size:14px;cursor:pointer;padding:0;}',
+      '.fon-x:hover{color:#e0e8f0;background:rgba(255,255,255,.08);}',
+      '.fon-frame{position:absolute;inset:0;z-index:1;pointer-events:none;color:var(--fon-a1);}',
+      '.fon-frame svg{display:block;}',
+      '.fon-bar{position:absolute;z-index:1;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,var(--fon-a1),var(--fon-a2));',
       'transform-origin:left center;animation:fon-bar var(--fon-dur) linear forwards;}',
       '.fon-toast.is-paused .fon-bar{animation-play-state:paused;}',
+      '.fon-toast::after{content:"";position:absolute;z-index:1;top:-10px;bottom:-10px;left:0;width:130px;pointer-events:none;opacity:0;',
+      'background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));',
+      'transform:translateX(-160px) skewX(-18deg);animation:fon-sweep .82s cubic-bezier(.22,.8,.3,1) .22s 1 both;}',
       '@keyframes fon-bar{from{transform:scaleX(1);}to{transform:scaleX(0);}}',
+      '@keyframes fon-rise{from{opacity:0;transform:translateX(14px);}to{opacity:1;transform:translateX(0);}}',
+      '@keyframes fon-sweep{0%{opacity:0;transform:translateX(-160px) skewX(-18deg);}15%{opacity:1;}80%{opacity:1;}',
+      '100%{opacity:0;transform:translateX(360px) skewX(-18deg);}}',
 
       '.fon-modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:2147482200;',
       'background:rgba(6,9,13,.62);backdrop-filter:blur(3px);font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;color:#e7ecf3;}',
