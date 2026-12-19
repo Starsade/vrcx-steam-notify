@@ -12,6 +12,7 @@
  *   全部好友 / 仅勾选的好友 / 勾选的好友除外。
  * 1.6.0：提醒卡片视觉与动效升级（HUD 切角、角括号、扫描光带、描边状态标签、
  *       文字错峰入场），窗口内提示与置顶浮层两套实现保持一致；升级后不重启 VRCX。
+ * 1.6.1：状态标签旁加 N 卡即时重放式旋转指示环（双箭头圆环 + 中心点）。
  *
  * 安装：本文件放在 %APPDATA%\VRCX\custom.js，重启 VRCX 生效
  *       （VRCX 启动时会读取该文件并注入主界面）。
@@ -29,7 +30,7 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
@@ -658,6 +659,13 @@
     var l1 = el('div', 'fon-line1');
     l1.appendChild(el('span', 'fon-fname', info.name));
     l1.appendChild(el('span', 'fon-now', info.label || '正在游玩')); // 描边状态标签
+    // N 卡即时重放式状态指示：双箭头圆环 + 中心点，持续旋转
+    var spin = el('span', 'fon-spin');
+    spin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" ' +
+      'd="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 ' +
+      '0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 ' +
+      '8-8 0-1.57-.46-3.03-1.24-4.26z"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/></svg>';
+    l1.appendChild(spin);
     var sub = info.sub != null ? info.sub : (info.world || 'VRChat');
     var l2 = el('div', 'fon-world', sub);
     l2.title = sub;
@@ -1306,6 +1314,9 @@
       '.fon-fname{color:#f2f6fa;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}',
       '.fon-now{color:#b6ecba;font-size:9.5px;line-height:1;border:1px solid rgba(106,217,118,.69);border-radius:2px;padding:2px 5px;margin-left:6px;white-space:nowrap;}',
       '.fon-toast.is-offline .fon-now{color:#c3ccd9;border-color:rgba(154,166,184,.7);}',
+      '.fon-spin{display:inline-block;flex:0 0 auto;width:13px;height:13px;margin-left:7px;vertical-align:middle;color:var(--fon-a1);}',
+      '.fon-spin svg{display:block;width:100%;height:100%;animation:fon-spin 1.9s linear infinite;}',
+      '.fon-toast.is-offline .fon-spin{color:#9aa6b8;}',
       '.fon-world{color:#b4c0ce;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.fon-app{color:#7c8a9b;font-size:10px;margin-top:2px;letter-spacing:.02em;}',
       '.fon-line1,.fon-world,.fon-app{opacity:0;transform:translateX(14px);animation:fon-rise .42s cubic-bezier(.16,1,.3,1) both;}',
@@ -1323,6 +1334,7 @@
       'background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));',
       'transform:translateX(-160px) skewX(-18deg);animation:fon-sweep .82s cubic-bezier(.22,.8,.3,1) .22s 1 both;}',
       '@keyframes fon-bar{from{transform:scaleX(1);}to{transform:scaleX(0);}}',
+      '@keyframes fon-spin{to{transform:rotate(360deg);}}',
       '@keyframes fon-rise{from{opacity:0;transform:translateX(14px);}to{opacity:1;transform:translateX(0);}}',
       '@keyframes fon-sweep{0%{opacity:0;transform:translateX(-160px) skewX(-18deg);}15%{opacity:1;}80%{opacity:1;}',
       '100%{opacity:0;transform:translateX(360px) skewX(-18deg);}}',
