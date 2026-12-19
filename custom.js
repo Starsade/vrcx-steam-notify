@@ -13,6 +13,8 @@
  * 1.6.0：提醒卡片视觉与动效升级（HUD 切角、角括号、扫描光带、描边状态标签、
  *       文字错峰入场），窗口内提示与置顶浮层两套实现保持一致；升级后不重启 VRCX。
  * 1.6.1：状态标签旁加 N 卡即时重放式旋转指示环（双箭头圆环 + 中心点）。
+ * 1.6.2：改走简约风 —— 圆角卡片、去掉切角/括号/扫光/指示环；进场时一条绿色
+ *       色条从左侧盖过整张卡片再淡出（仿 N 卡保存回放）。
  *
  * 安装：本文件放在 %APPDATA%\VRCX\custom.js，重启 VRCX 生效
  *       （VRCX 启动时会读取该文件并注入主界面）。
@@ -30,7 +32,7 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.6.1';
+  var VERSION = '1.6.8';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
@@ -658,40 +660,17 @@
     var body = el('div', 'fon-txt');
     var l1 = el('div', 'fon-line1');
     l1.appendChild(el('span', 'fon-fname', info.name));
-    l1.appendChild(el('span', 'fon-now', info.label || '正在游玩')); // 描边状态标签
-    // N 卡即时重放式状态指示：双箭头圆环 + 中心点，持续旋转
-    var spin = el('span', 'fon-spin');
-    spin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" ' +
-      'd="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 ' +
-      '0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 ' +
-      '8-8 0-1.57-.46-3.03-1.24-4.26z"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/></svg>';
-    l1.appendChild(spin);
+    l1.appendChild(el('span', 'fon-now', info.label || '正在游玩')); // 状态文字（N 卡式纯文字，无描边框）
     var sub = info.sub != null ? info.sub : (info.world || 'VRChat');
     var l2 = el('div', 'fon-world', sub);
     l2.title = sub;
     body.appendChild(l1);
     body.appendChild(l2);
-    if (info.app !== null) body.appendChild(el('div', 'fon-app', info.app || 'VRChat'));
-
-    var close = el('button', 'fon-x', '\u00d7');
-    close.type = 'button';
-    close.title = '关闭';
-    close.addEventListener('click', function (e) {
-      e.stopPropagation();
-      dismiss(card);
-    });
 
     card.appendChild(avWrap);
     card.appendChild(body);
-    card.appendChild(close);
-    card.appendChild(el('div', 'fon-bar'));
-
-    // HUD 细线：左上 / 右下角括号 + 两条切角斜线（与浮层同款构图）
-    var frame = el('div', 'fon-frame');
-    frame.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="336" height="84" viewBox="0 0 336 84" ' +
-      'preserveAspectRatio="none" fill="none"><path d="M7 24 V7 H24 M312 77 H329 V60 M324 1 L335 12 ' +
-      'M1 72 L12 83" stroke="currentColor" stroke-width="1.1" stroke-opacity=".85"/></svg>';
-    card.appendChild(frame);
+    // 绿色覆盖层：像 N 卡保存回放提示一样从右边缘滑入盖满卡片 → 收成左侧竖条 → 内容淡入
+    card.appendChild(el('div', 'fon-cover'));
 
     card.addEventListener('click', function () {
       dismiss(card);
@@ -739,7 +718,7 @@
     setTimeout(function () {
       if (card.parentNode) card.parentNode.removeChild(card);
       drainQueue();
-    }, 260);
+    }, 340);
   }
 
   /* ---------------- settings modal ---------------- */
@@ -1293,51 +1272,38 @@
       '#fon-launcher:hover{opacity:1;transform:translateY(-1px) scale(1.04);background:rgba(38,46,58,.95);color:#fff;}',
       '#fon-launcher svg{width:20px;height:20px;}',
 
-      '.fon-toasts{position:fixed;right:18px;bottom:96px;z-index:2147482100;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none;}',
-      '.fon-toast{--fon-dur:6500ms;--fon-a1:#6ad976;--fon-a2:#2e9a50;pointer-events:auto;position:relative;box-sizing:border-box;display:flex;align-items:center;',
-      'width:336px;height:84px;padding:12px 14px 13px 13px;background:linear-gradient(180deg,#1c2128,#14171c);border:1px solid rgba(255,255,255,.16);',
-      'clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));overflow:hidden;cursor:pointer;',
-      'transform:translateX(56px);opacity:0;transition:transform .46s cubic-bezier(.16,1,.3,1),opacity .15s linear;',
+      '.fon-toasts{position:fixed;right:0;bottom:150px;z-index:2147482100;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none;}',
+      '.fon-toast{--fon-a1:#76b900;pointer-events:auto;position:relative;box-sizing:border-box;display:flex;align-items:center;',
+      'width:clamp(240px,15vw,420px);height:clamp(72px,7.8vh,105px);padding:0 12px 0 26px;background:rgba(0,0,0,.85);border:0;border-radius:0;overflow:hidden;cursor:pointer;',
       'font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;}',
-      '.fon-toast.is-in{transform:translateX(0);opacity:1;}',
-      '.fon-toast.is-out{transform:translateX(40px);opacity:0;transition:transform .18s cubic-bezier(.5,0,.9,.4),opacity .16s linear;}',
-      '.fon-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--fon-a1),var(--fon-a2));}',
-      '.fon-toast.is-offline{--fon-a1:#9aa6b8;--fon-a2:#5e6a7b;}',
-      '.fon-toast .fon-av-wrap{position:relative;z-index:1;flex:0 0 auto;width:46px;height:46px;margin-right:10px;border-radius:2px;overflow:hidden;',
-      'border:1px solid rgba(255,255,255,.22);background:#272d35;}',
+      '.fon-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--fon-a1);z-index:1;}',
+      '.fon-toast.is-offline{--fon-a1:#8a93a3;}',
+      '.fon-toast .fon-av-wrap{position:relative;z-index:1;flex:0 0 auto;width:44px;height:44px;margin-right:12px;border-radius:2px;overflow:hidden;',
+      'border:1px solid rgba(255,255,255,.14);background:#272d35;}',
       '.fon-toast .fon-av{width:100%;height:100%;object-fit:cover;display:block;}',
       '.fon-toast .fon-av-fallback{display:flex;align-items:center;justify-content:center;font-size:19px;color:#e0e8f0;font-weight:600;}',
       '.fon-toast .fon-av-wrap.is-icon{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#243244,#1b2433);}',
       '.fon-toast .fon-av-wrap.is-icon svg{width:24px;height:24px;}',
-      '.fon-txt{position:relative;z-index:1;min-width:0;flex:1 1 auto;padding-right:14px;}',
+      '.fon-txt{position:relative;z-index:1;min-width:0;flex:1 1 auto;padding-right:8px;}',
       '.fon-line1{display:flex;align-items:center;min-width:0;}',
-      '.fon-fname{color:#f2f6fa;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}',
-      '.fon-now{color:#b6ecba;font-size:9.5px;line-height:1;border:1px solid rgba(106,217,118,.69);border-radius:2px;padding:2px 5px;margin-left:6px;white-space:nowrap;}',
-      '.fon-toast.is-offline .fon-now{color:#c3ccd9;border-color:rgba(154,166,184,.7);}',
-      '.fon-spin{display:inline-block;flex:0 0 auto;width:13px;height:13px;margin-left:7px;vertical-align:middle;color:var(--fon-a1);}',
-      '.fon-spin svg{display:block;width:100%;height:100%;animation:fon-spin 1.9s linear infinite;}',
-      '.fon-toast.is-offline .fon-spin{color:#9aa6b8;}',
-      '.fon-world{color:#b4c0ce;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-      '.fon-app{color:#7c8a9b;font-size:10px;margin-top:2px;letter-spacing:.02em;}',
-      '.fon-line1,.fon-world,.fon-app{opacity:0;transform:translateX(14px);animation:fon-rise .42s cubic-bezier(.16,1,.3,1) both;}',
-      '.fon-world{animation-delay:.05s;}',
-      '.fon-app{animation-delay:.11s;}',
-      '.fon-x{position:absolute;z-index:2;top:6px;right:8px;width:20px;height:20px;line-height:18px;text-align:center;border:0;border-radius:3px;',
-      'background:transparent;color:#8493a2;font-size:14px;cursor:pointer;padding:0;}',
-      '.fon-x:hover{color:#e0e8f0;background:rgba(255,255,255,.08);}',
-      '.fon-frame{position:absolute;inset:0;z-index:1;pointer-events:none;color:var(--fon-a1);}',
-      '.fon-frame svg{display:block;}',
-      '.fon-bar{position:absolute;z-index:1;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,var(--fon-a1),var(--fon-a2));',
-      'transform-origin:left center;animation:fon-bar var(--fon-dur) linear forwards;}',
-      '.fon-toast.is-paused .fon-bar{animation-play-state:paused;}',
-      '.fon-toast::after{content:"";position:absolute;z-index:1;top:-10px;bottom:-10px;left:0;width:130px;pointer-events:none;opacity:0;',
-      'background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));',
-      'transform:translateX(-160px) skewX(-18deg);animation:fon-sweep .82s cubic-bezier(.22,.8,.3,1) .22s 1 both;}',
-      '@keyframes fon-bar{from{transform:scaleX(1);}to{transform:scaleX(0);}}',
-      '@keyframes fon-spin{to{transform:rotate(360deg);}}',
-      '@keyframes fon-rise{from{opacity:0;transform:translateX(14px);}to{opacity:1;transform:translateX(0);}}',
-      '@keyframes fon-sweep{0%{opacity:0;transform:translateX(-160px) skewX(-18deg);}15%{opacity:1;}80%{opacity:1;}',
-      '100%{opacity:0;transform:translateX(360px) skewX(-18deg);}}',
+      '.fon-fname{color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}',
+      '.fon-now{color:#9ee04a;font-size:11.5px;line-height:1;margin-left:7px;white-space:nowrap;}',
+      '.fon-toast.is-offline .fon-now{color:#c3ccd9;}',
+      '.fon-world{color:#c3ccd9;font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.fon-toast .fon-av-wrap,.fon-toast .fon-txt{opacity:0;animation:fon-fadein .18s ease-out .38s both;}',
+      '.fon-cover{position:absolute;inset:0;z-index:3;pointer-events:none;background:var(--fon-a1);',
+      'transform-origin:100% 50%;transform:scaleX(0);animation:fon-cover-in .42s cubic-bezier(.25,.6,.3,1) both;}',
+      '.fon-toast.is-out{animation:fon-bgout .32s linear both;}',
+      '.fon-toast.is-out::before{opacity:0;}',
+      '.fon-toast.is-out .fon-cover{animation:fon-cover-out .32s linear both;}',
+      '.fon-toast.is-out .fon-av-wrap,.fon-toast.is-out .fon-txt{animation:fon-contout .32s linear both;}',
+      '@keyframes fon-fadein{from{opacity:0;}to{opacity:1;}}',
+      '@keyframes fon-cover-in{0%{transform-origin:100% 50%;transform:scaleX(0);}51%{transform-origin:100% 50%;transform:scaleX(1);}',
+      '52%{transform-origin:0% 50%;transform:scaleX(1);}100%{transform-origin:0% 50%;transform:scaleX(0.02);}}',
+      '@keyframes fon-cover-out{0%{transform-origin:0% 50%;transform:scaleX(0.02);}50%{transform:scaleX(1);}',
+      '51%{transform-origin:100% 50%;transform:scaleX(1);}100%{transform-origin:100% 50%;transform:scaleX(0);}}',
+      '@keyframes fon-bgout{0%{background:#000;}45%{background:#000;}52%{background:transparent;}100%{background:transparent;}}',
+      '@keyframes fon-contout{0%{opacity:1;}48%{opacity:1;}52%{opacity:0;}100%{opacity:0;}}',
 
       '.fon-modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:2147482200;',
       'background:rgba(6,9,13,.62);backdrop-filter:blur(3px);font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;color:#e7ecf3;}',

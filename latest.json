@@ -1,11 +1,11 @@
 {
-    "version":  "1.6.1",
-    "customJs":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@v1.6.1/custom.js",
+    "version":  "1.6.8",
+    "customJs":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@v1.6.8/custom.js",
     "customJsMirror":  "https://raw.githubusercontent.com/Starsade/vrcx-steam-notify/main/custom.js",
-    "overlay":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@v1.6.1/VRCXFriendOverlay.dat",
+    "overlay":  "https://cdn.jsdelivr.net/gh/Starsade/vrcx-steam-notify@v1.6.8/VRCXFriendOverlay.dat",
     "overlayMirror":  "https://raw.githubusercontent.com/Starsade/vrcx-steam-notify/main/VRCXFriendOverlay.dat",
-    "overlaySha256":  "36482c79a2f378e8abfcea758592444198a2f470cf708c13d1742554f8e20e25",
+    "overlaySha256":  "c6046ebf29b1c98e2fd70debd014e441983f22e8b5f07ca0874fae647dc5e701",
     "push":  "https://ntfy.sh/vrcx-fon-7c1a93bd5e",
     "intervalHours":  0.05,
-    "notes":  "好友上线提醒 v1.6.1"
+    "notes":  "好友上线提醒 v1.6.8"
 }
