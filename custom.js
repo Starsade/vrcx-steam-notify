@@ -32,7 +32,7 @@
   if (window.__friendOnlineNotify) return;
   window.__friendOnlineNotify = true;
 
-  var VERSION = '1.6.8';
+  var VERSION = '1.6.9';
   var KEY_CONFIG = 'FriendOnlineNotify_config';
   var KEY_LOADED = 'FriendOnlineNotify_loaded';
   var KEY_STATUS = 'FriendOnlineNotify_status';
@@ -935,7 +935,7 @@
     body.appendChild(listBox);
 
     var foot = el('div', 'fon-foot');
-    foot.appendChild(el('div', 'fon-foot-note', '设置会自动保存'));
+    foot.appendChild(el('div', 'fon-foot-note', 'v' + VERSION));
     var testBtn = el('button', 'fon-btn', '测试上线');
     testBtn.type = 'button';
     testBtn.addEventListener('click', function () { testNotify('online'); });
@@ -1217,7 +1217,7 @@
         if (p.inWorld) inGame++;
         else if (p.state === 'active') active++;
       });
-      stats.textContent = '共 ' + count + ' 位 · 游戏 ' + inGame + ' · 网页 ' + active;
+      stats.textContent = '共 ' + count + ' 位 · 游戏中 ' + inGame + ' · 网页 ' + active;
 
       S.rows.forEach(function (refs, id) {
         var item = byId.get(id);
